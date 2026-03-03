@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Label Maker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      min-height: 100vh;
+      padding: 52px 20px 72px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-header { text-align: center; margin-bottom: 44px; }
+    .app-header h1 { font-size: 42px; font-weight: 700; letter-spacing: -0.8px; }
+    .app-header p  { margin-top: 10px; font-size: 17px; color: #6e6e73; }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Card */
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 28px 32px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 6px 20px rgba(0,0,0,0.07);
+    }
+    .card-title { font-size: 20px; font-weight: 600; margin-bottom: 22px; }
+
+    .divider { height: 1px; background: #f0f0f5; margin: 22px -32px; }
+
+    .section-label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.8px; color: #aeaeb2; margin-bottom: 14px;
+    }
+
+    /* Upload zone */
+    .upload-zone {
+      position: relative;
+      border: 1.5px dashed #c7c7cc;
+      border-radius: 16px;
+      background: #fafafa;
+      padding: 36px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.18s, background 0.18s;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: #0071e3; background: #f0f6ff;
+    }
+    .upload-zone.loaded {
+      border-color: #34c759; border-style: solid; background: #f2fbf5;
+    }
+    .upload-zone input[type=file] {
+      position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
+    }
+    .upload-icon-wrap {
+      width: 56px; height: 56px; margin: 0 auto 16px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #e8f0fe, #d0e4ff);
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s;
+    }
+    .upload-zone.loaded .upload-icon-wrap {
+      background: linear-gradient(145deg, #d1f5e0, #b8efcc);
+    }
+    .upload-icon-wrap svg { width: 26px; height: 26px; stroke: #0071e3; transition: stroke 0.2s; }
+    .upload-zone.loaded .upload-icon-wrap svg { stroke: #1a7f37; }
+    .upload-title { font-size: 16px; font-weight: 600; margin-bottom: 5px; }
+    .upload-sub   { font-size: 13.5px; color: #8e8e93; }
+
+    /* Preview */
+    .csv-preview { display: none; margin-top: 20px; }
+    .csv-preview.visible { display: block; }
+    .preview-top {
+      display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px;
+      border-top: 1px solid #f0f0f5; padding-top: 18px;
+    }
+    .preview-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #aeaeb2; }
+    .count-badge {
+      font-size: 12px; font-weight: 600; color: #1a7f37;
+      background: #d1f5e0; padding: 2px 9px; border-radius: 20px;
+    }
+    .preview-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .preview-table thead th {
+      padding: 7px 14px; text-align: left; font-weight: 600;
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;
+      color: #8e8e93; background: #f5f5f7;
+    }
+    .preview-table thead th:first-child { border-radius: 8px 0 0 8px; }
+    .preview-table thead th:last-child  { border-radius: 0 8px 8px 0; }
+    .preview-table tbody tr:not(:last-child) td { border-bottom: 1px solid #f5f5f7; }
+    .preview-table tbody td { padding: 8px 14px; }
+    .preview-more { text-align: center; color: #aeaeb2; font-size: 13px; padding-top: 10px; }
+
+    /* Form */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 7px; }
+    .form-group label { font-size: 13px; font-weight: 500; color: #3a3a3c; }
+    .form-group input[type=text],
+    .form-group input[type=number] {
+      height: 40px; border: 1px solid #d2d2d7; border-radius: 10px;
+      padding: 0 13px; font-size: 15px; font-family: inherit;
+      color: #1d1d1f; background: #fff; outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .form-group input:focus {
+      border-color: #0071e3; box-shadow: 0 0 0 3px rgba(0,113,227,0.14);
+    }
+    .form-group input[type=number] { -moz-appearance: textfield; }
+
+    /* Toggles */
+    .toggle-rows { display: flex; flex-direction: column; }
+    .toggle-row  { display: flex; align-items: center; gap: 14px; padding: 11px 0; }
+    .toggle-row + .toggle-row { border-top: 1px solid #f5f5f7; }
+    .toggle-label { font-size: 15px; color: #1d1d1f; cursor: pointer; user-select: none; flex: 1; }
+
+    .toggle-wrap { position: relative; width: 51px; height: 31px; flex-shrink: 0; }
+    .toggle-wrap input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .toggle-track {
+      position: absolute; inset: 0; background: #e5e5ea;
+      border-radius: 31px; cursor: pointer; transition: background 0.22s;
+    }
+    .toggle-thumb {
+      position: absolute; top: 2px; left: 2px;
+      width: 27px; height: 27px; background: #fff; border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+      transition: transform 0.22s cubic-bezier(.4,0,.2,1);
+      pointer-events: none;
+    }
+    .toggle-wrap input:checked ~ .toggle-track { background: #34c759; }
+    .toggle-wrap input:checked ~ .toggle-track .toggle-thumb { transform: translateX(20px); }
+
+    /* Generate button */
+    .generate-btn {
+      width: 100%; height: 54px; background: #0071e3; color: #fff;
+      border: none; border-radius: 14px; font-size: 17px; font-weight: 600;
+      font-family: inherit; letter-spacing: -0.2px; cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .generate-btn:hover:not(:disabled) { background: #0077ed; }
+    .generate-btn:active:not(:disabled) { background: #006ad4; transform: scale(0.98); }
+    .generate-btn:disabled { background: #c7c7cc; cursor: not-allowed; }
+
+    /* Status */
+    .status { display: none; padding: 13px 18px; border-radius: 13px; font-size: 14.5px; font-weight: 500; }
+    .status.success { display: block; background: #e9f5e9; color: #1a7f37; }
+    .status.error   { display: block; background: #fff0f0; color: #c0392b; }
+
+    .footer { text-align: center; color: #c7c7cc; font-size: 12px; padding-top: 4px; }
+
+    @media (max-width: 520px) {
+      body { padding: 32px 12px 56px; }
+      .app-header h1 { font-size: 32px; }
+      .card { padding: 22px 18px; }
+      .divider { margin: 20px -18px; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <h1>Label Maker</h1>
+  <p>Generate printable shelf labels from a CSV file</p>
+</header>
+
+<div class="container">
+
+  <!-- Upload -->
+  <section class="card">
+    <div class="card-title">CSV File</div>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="csvFile" accept=".csv,.txt" />
+      <div class="upload-icon-wrap">
+        <svg id="uploadSvg" viewBox="0 0 24 24" fill="none" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="12" y1="18" x2="12" y2="12"/>
+          <line x1="9"  y1="15" x2="15" y2="15"/>
+        </svg>
+      </div>
+      <p class="upload-title" id="uploadTitle">Drop your CSV here</p>
+      <p class="upload-sub"   id="uploadSub">or click to browse · format: item, price</p>
+    </div>
+    <div class="csv-preview" id="csvPreview">
+      <div class="preview-top">
+        <span class="preview-lbl">Preview</span>
+        <span class="count-badge" id="labelCount"></span>
+      </div>
+      <table class="preview-table" id="previewTable"></table>
+      <p class="preview-more" id="previewMore"></p>
+    </div>
+  </section>
+
+  <!-- Config -->
+  <section class="card">
+    <div class="card-title">Configuration</div>
+
+    <div class="section-label">Layout</div>
+    <div class="form-grid" style="margin-bottom:24px">
+      <div class="form-group">
+        <label for="cols">Columns</label>
+        <input type="number" id="cols" min="1" max="32" value="8" />
+      </div>
+      <div class="form-group">
+        <label for="rows">Rows per page</label>
+        <input type="number" id="rows" min="1" max="12" value="4" />
+      </div>
+      <div class="form-group">
+        <label for="marginMm">Page margin (mm)</label>
+        <input type="number" id="marginMm" min="0" max="40" step="0.5" value="8" />
+      </div>
+      <div class="form-group">
+        <label for="gutterMm">Gutter between labels (mm)</label>
+        <input type="number" id="gutterMm" min="0" max="20" step="0.5" value="4" />
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="section-label">Typography</div>
+    <div class="form-grid" style="margin-bottom:24px">
+      <div class="form-group">
+        <label for="currency">Currency symbol</label>
+        <input type="text" id="currency" maxlength="4" value="£" />
+      </div>
+      <div class="form-group">
+        <label for="currencyRatio">Currency size ratio</label>
+        <input type="number" id="currencyRatio" min="0.3" max="1.0" step="0.05" value="0.75" />
+      </div>
+      <div class="form-group">
+        <label for="priceSize">Price font size (pt)</label>
+        <input type="number" id="priceSize" min="20" max="120" value="60" />
+      </div>
+      <div class="form-group">
+        <label for="itemSize">Item font size (pt)</label>
+        <input type="number" id="itemSize" min="6" max="40" value="14" />
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="section-label">Options</div>
+    <div class="toggle-rows">
+      <div class="toggle-row">
+        <div class="toggle-wrap">
+          <input type="checkbox" id="hasHeader" checked />
+          <label class="toggle-track" for="hasHeader"><div class="toggle-thumb"></div></label>
+        </div>
+        <label class="toggle-label" for="hasHeader">CSV has a header row (auto-detect &amp; skip)</label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-wrap">
+          <input type="checkbox" id="swapCols" />
+          <label class="toggle-track" for="swapCols"><div class="toggle-thumb"></div></label>
+        </div>
+        <label class="toggle-label" for="swapCols">Swap columns if CSV order is price, item</label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-wrap">
+          <input type="checkbox" id="showBorder" checked />
+          <label class="toggle-track" for="showBorder"><div class="toggle-thumb"></div></label>
+        </div>
+        <label class="toggle-label" for="showBorder">Show cut lines (label borders)</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Actions -->
+  <div id="statusMsg" class="status"></div>
+  <button class="generate-btn" id="generateBtn">Generate PDF</button>
+  <p class="footer">Settings are saved automatically in your browser.</p>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+'use strict';
+
+const { jsPDF } = window.jspdf;
+
+const A4_W = 595.28;   // points
+const A4_H = 841.89;   // points
+const MM   = 2.8346;   // mm → pt
+
+const STORAGE_KEY = 'labelMaker_v1';
+const CFG_IDS = ['cols','rows','marginMm','gutterMm','currency','currencyRatio',
+                 'priceSize','itemSize','hasHeader','swapCols','showBorder'];
+
+let csvRows      = [];
+let rawCsvText   = null;
+let activeFontName = null; // null = Helvetica fallback
+let fontCache    = null;   // cached base64 font data { regular, bold }
+
+// ── Config ────────────────────────────────────────────────────────────────
+
+function saveConfig() {
+  const cfg = {};
+  CFG_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) cfg[id] = el.type === 'checkbox' ? el.checked : el.value;
+  });
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch(e) {}
+}
+
+function loadConfig() {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch(e) { saved = {}; }
+  CFG_IDS.forEach(id => {
+    if (!(id in saved)) return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (el.type === 'checkbox') el.checked = saved[id];
+    else el.value = saved[id];
+  });
+}
+
+function getConfig() {
+  const n = id => parseFloat(document.getElementById(id).value);
+  const i = id => Math.max(1, parseInt(document.getElementById(id).value) || 1);
+  const b = id => document.getElementById(id).checked;
+  return {
+    cols:          i('cols'),
+    rows:          i('rows'),
+    marginMm:      n('marginMm')      || 8,
+    gutterMm:      n('gutterMm')      || 0,
+    currency:      document.getElementById('currency').value || '$',
+    currencyRatio: n('currencyRatio') || 0.75,
+    priceSize:     n('priceSize')     || 60,
+    itemSize:      n('itemSize')      || 14,
+    hasHeader:     b('hasHeader'),
+    swapCols:      b('swapCols'),
+    showBorder:    b('showBorder'),
+    padMm:         4.0,
+    gapMm:         2.5,
+    borderWidth:   0.5,
+  };
+}
+
+// ── CSV parsing ───────────────────────────────────────────────────────────
+
+function isNumberish(s) {
+  const c = s.trim().replace(/[$€£¥₹\s,]/g, '');
+  return c !== '' && isFinite(parseFloat(c));
+}
+
+function parseLine(line) {
+  const cols = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') {
+      if (inQ && line[i+1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (c === ',' && !inQ) { cols.push(cur); cur = ''; }
+    else cur += c;
+  }
+  cols.push(cur);
+  return cols;
+}
+
+function parseCSV(text, hasHeader, swapCols) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // strip BOM
+  const rows = [];
+  let first = true;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const cols = parseLine(line);
+    if (cols.length < 2) continue;
+    if (first) {
+      first = false;
+      if (hasHeader && !isNumberish(cols[0].trim())) continue;
+    }
+    const a = cols[0].trim(), b = cols[1].trim();
+    rows.push(swapCols ? { price: a, item: b } : { price: b, item: a });
+  }
+  return rows;
+}
+
+// ── PDF helpers ───────────────────────────────────────────────────────────
+
+function formatPrice(raw, currency) {
+  let s = raw.trim();
+  for (const sym of ['$','€','£','¥','₹']) {
+    if (s.includes(sym)) return [sym, s.replace(sym, '').trim()];
+  }
+  const val = parseFloat(s.replace(',', '.'));
+  return isNaN(val) ? [currency, s] : [currency, val.toFixed(2)];
+}
+
+function setFont(doc, style, size) {
+  doc.setFont(activeFontName || 'helvetica', style);
+  doc.setFontSize(size);
+}
+
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const CHUNK = 8192;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += CHUNK)
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  return btoa(binary);
+}
+
+async function loadFonts(doc) {
+  if (fontCache) {
+    doc.addFileToVFS('Roboto-Regular.ttf', fontCache.regular);
+    doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
+    doc.addFileToVFS('Roboto-Bold.ttf', fontCache.bold);
+    doc.addFont('Roboto-Bold.ttf', 'Roboto', 'bold');
+    activeFontName = 'Roboto';
+    return;
+  }
+  const base = 'https://cdn.jsdelivr.net/gh/google/fonts@main/apache/roboto/static/';
+  const [regBuf, boldBuf] = await Promise.all([
+    fetch(base + 'Roboto-Regular.ttf').then(r => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }),
+    fetch(base + 'Roboto-Bold.ttf').then(r => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }),
+  ]);
+  fontCache = { regular: arrayBufferToBase64(regBuf), bold: arrayBufferToBase64(boldBuf) };
+  doc.addFileToVFS('Roboto-Regular.ttf', fontCache.regular);
+  doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
+  doc.addFileToVFS('Roboto-Bold.ttf', fontCache.bold);
+  doc.addFont('Roboto-Bold.ttf', 'Roboto', 'bold');
+  activeFontName = 'Roboto';
+}
+
+function tw(doc, text) { return doc.getTextWidth(text); }
+
+function truncate(doc, word, maxW) {
+  let t = '';
+  for (const ch of word) {
+    if (tw(doc, t + ch + '…') > maxW) break;
+    t += ch;
+  }
+  return t + '…';
+}
+
+function wrapText(doc, text, style, size, maxW, maxLines) {
+  setFont(doc, style, size);
+  const words = text.split(/\s+/).filter(Boolean);
+  if (!words.length) return [''];
+  const lines = [];
+  let cur = '';
+  for (const word of words) {
+    if (lines.length >= maxLines) break;
+    // Single word wider than container — hard-truncate it
+    if (tw(doc, word) > maxW) {
+      if (cur) { lines.push(cur); cur = ''; }
+      if (lines.length < maxLines) lines.push(truncate(doc, word, maxW));
+      continue;
+    }
+    const trial = cur ? cur + ' ' + word : word;
+    if (tw(doc, trial) <= maxW) {
+      cur = trial;
+    } else {
+      lines.push(cur);
+      cur = word;
+    }
+  }
+  if (cur && lines.length < maxLines) lines.push(cur);
+  return lines;
+}
+
+function drawLabel(doc, lx, ly, lw, lh, priceRaw, item, cfg) {
+  const pad    = cfg.padMm * MM;
+  const gap    = cfg.gapMm * MM;
+  const curSz  = cfg.priceSize * cfg.currencyRatio;
+
+  // Draw border outside clip so stroke isn't cut
+  if (cfg.showBorder) {
+    doc.setLineWidth(cfg.borderWidth);
+    doc.setDrawColor(160, 160, 160);
+    doc.rect(lx, ly, lw, lh);
+  }
+
+  // Clip all text to the label rectangle (PDF coords: y from bottom)
+  const pdfY = A4_H - ly - lh;
+  doc.internal.write('q');
+  doc.internal.write(`${lx.toFixed(2)} ${pdfY.toFixed(2)} ${lw.toFixed(2)} ${lh.toFixed(2)} re W n`);
+
+  const [curSym, priceText] = formatPrice(priceRaw, cfg.currency);
+  const availW = lw - 2 * pad;
+
+  // Price baseline: aim for 40% from top, but never closer to the top edge
+  // than pad + font ascent (≈ 0.85× font size) to avoid clipping
+  const priceY = Math.max(ly + lh * 0.40, ly + pad + cfg.priceSize * 0.85);
+
+  setFont(doc, 'bold', curSz);
+  const curW = tw(doc, curSym);
+
+  setFont(doc, 'bold', cfg.priceSize);
+  const priceW = tw(doc, priceText);
+  const spaceW = tw(doc, ' ') * 0.35;
+  const totalW = curW + spaceW + priceW;
+  const startX = lx + (lw - totalW) / 2;
+
+  // Draw currency symbol (smaller)
+  setFont(doc, 'bold', curSz);
+  doc.text(curSym, startX, priceY);
+
+  // Draw price number (larger)
+  setFont(doc, 'bold', cfg.priceSize);
+  doc.text(priceText, startX + curW + spaceW, priceY);
+
+  // Draw item name (wrapped, centered, below price)
+  const lines = wrapText(doc, item, 'normal', cfg.itemSize, availW, 2);
+  setFont(doc, 'normal', cfg.itemSize);
+  const lineH      = cfg.itemSize * 1.2;
+  const itemBlockY = priceY + gap;
+  lines.forEach((line, i) => {
+    const textW = tw(doc, line);
+    doc.text(line, lx + (lw - textW) / 2, itemBlockY + (i + 1) * lineH);
+  });
+
+  doc.internal.write('Q'); // restore clip
+}
+
+async function makePDF(rows, cfg) {
+  const doc    = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' });
+  activeFontName = null;
+  try { await loadFonts(doc); } catch(e) { console.warn('Font load failed, using Helvetica:', e); }
+  const margin = cfg.marginMm * MM;
+  const gutter = cfg.gutterMm * MM;
+  const labelW = (A4_W - 2 * margin - (cfg.cols - 1) * gutter) / cfg.cols;
+  const labelH = (A4_H - 2 * margin - (cfg.rows - 1) * gutter) / cfg.rows;
+  const perPage = cfg.cols * cfg.rows;
+  const pages   = Math.max(1, Math.ceil(rows.length / perPage));
+
+  let idx = 0;
+  for (let p = 0; p < pages; p++) {
+    if (p > 0) doc.addPage();
+    for (let r = 0; r < cfg.rows; r++) {
+      for (let c = 0; c < cfg.cols; c++) {
+        if (idx >= rows.length) break;
+        drawLabel(
+          doc,
+          margin + c * (labelW + gutter),
+          margin + r * (labelH + gutter),
+          labelW, labelH,
+          rows[idx].price, rows[idx].item, cfg
+        );
+        idx++;
+      }
+    }
+  }
+  doc.save('labels.pdf');
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────────
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById('statusMsg');
+  el.className = 'status ' + type;
+  el.textContent = msg;
+}
+function clearStatus() { document.getElementById('statusMsg').className = 'status'; }
+
+function showPreview(rows) {
+  const preview = rows.slice(0, 5);
+  document.getElementById('labelCount').textContent =
+    rows.length + ' label' + (rows.length !== 1 ? 's' : '');
+  document.getElementById('previewTable').innerHTML =
+    '<thead><tr><th>Price</th><th>Item</th></tr></thead><tbody>' +
+    preview.map(r => `<tr><td>${esc(r.price)}</td><td>${esc(r.item)}</td></tr>`).join('') +
+    '</tbody>';
+  document.getElementById('previewMore').textContent =
+    rows.length > 5 ? `+ ${rows.length - 5} more rows…` : '';
+  document.getElementById('csvPreview').classList.add('visible');
+}
+
+function setUploadLoaded(filename, count) {
+  const zone = document.getElementById('uploadZone');
+  zone.classList.add('loaded');
+  document.getElementById('uploadSvg').innerHTML =
+    '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>' +
+    '<polyline points="22 4 12 14.01 9 11.01"/>';
+  document.getElementById('uploadTitle').textContent = filename;
+  document.getElementById('uploadSub').textContent =
+    count + ' label' + (count !== 1 ? 's' : '') + ' detected';
+}
+
+function parseAndUpdate(text, filename) {
+  const cfg = getConfig();
+  csvRows = parseCSV(text, cfg.hasHeader, cfg.swapCols);
+  showPreview(csvRows);
+  setUploadLoaded(filename, csvRows.length);
+  clearStatus();
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadConfig();
+
+  const zone    = document.getElementById('uploadZone');
+  const input   = document.getElementById('csvFile');
+  let loadedName = '';
+
+  function handleFile(file) {
+    if (!file) return;
+    if (!/\.(csv|txt)$/i.test(file.name)) {
+      setStatus('Please select a .csv file.', 'error'); return;
+    }
+    loadedName = file.name;
+    const reader = new FileReader();
+    reader.onload = e => { rawCsvText = e.target.result; parseAndUpdate(rawCsvText, loadedName); };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  input.addEventListener('change', e => handleFile(e.target.files[0]));
+
+  zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', ()  => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    handleFile(e.dataTransfer.files[0]);
+  });
+
+  // Re-parse when parsing options change
+  ['hasHeader','swapCols'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => {
+      if (rawCsvText) parseAndUpdate(rawCsvText, loadedName);
+      saveConfig();
+    });
+  });
+
+  // Save config on any field change
+  CFG_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', saveConfig);
+  });
+
+  document.getElementById('generateBtn').addEventListener('click', async () => {
+    if (!csvRows.length) {
+      setStatus('Please upload a CSV file with at least one label.', 'error'); return;
+    }
+    const btn = document.getElementById('generateBtn');
+    btn.disabled = true;
+    btn.textContent = 'Generating…';
+    try {
+      const cfg = getConfig();
+      saveConfig();
+      await makePDF(csvRows, cfg);
+      const pages = Math.ceil(csvRows.length / (cfg.cols * cfg.rows));
+      setStatus(
+        `PDF saved — ${csvRows.length} label${csvRows.length !== 1 ? 's' : ''} across ` +
+        `${pages} page${pages !== 1 ? 's' : ''}.`,
+        'success'
+      );
+    } catch(err) {
+      setStatus('Error generating PDF: ' + err.message, 'error');
+      console.error(err);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Generate PDF';
+    }
+  });
+});
+</script>
+</body>
+</html>
